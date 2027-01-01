@@ -4,9 +4,9 @@
 # 來源與假設見 README.md。
 
 # 本檔目前只有註解。需要自行輸入的匯入：
-# import cv2
-# from preprocessing.paper_detector import detect_paper
-# from preprocessing.perspective import correct_perspective
+import cv2
+from preprocessing.paper_detector import detect_paper
+from preprocessing.perspective import correct_perspective
 
 # 函式簽章（請自行輸入）：
 # def preprocess_image(image):
@@ -34,3 +34,30 @@
 
 # 【實作區】請依上方規格自行寫出函式，不要把 TODO 當成已完成。
 
+def preprocess_image(image):
+    corners, debug = detect_paper(image)
+
+    # 預設失敗，只有真正完成後才改成 True。
+    # 固定回傳鍵，main.py 不必猜不同情況回傳幾個值。
+    result = {
+        "ok": False,
+        "message": "找不到合格紙張；請檢查白紙、深色桌面與四角是否完整",
+        "corners": corners,
+        "scanned": None,
+        "gray": None,
+        "debug": debug,
+    }
+    if corners is None:
+        return result
+
+    scanned = correct_perspective(image, corners)
+
+    # 灰階來自拉正後的原始彩圖，不是 binary；保留亮暗與細節供之後比較。
+    gray = cv2.cvtColor(scanned, cv2.COLOR_BGR2GRAY)
+    debug["05_scanned"] = scanned
+    debug["06_gray"] = gray
+    result["ok"] = True
+    result["message"] = "已完成紙張候選擷取；請目視確認四角與樂譜內容"
+    result["scanned"] = scanned
+    result["gray"] = gray
+    return result

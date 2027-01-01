@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScoreSense 樂譜辨識</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f6f1;color:#192e2a;font:16px/1.6 system-ui,"Microsoft JhengHei",sans-serif;text-align:center}
+main{width:min(680px,92%);margin:clamp(36px,9vh,100px) auto}
+header{color:#236353;font-weight:700;letter-spacing:1px}
+h1{font-size:clamp(28px,5vw,38px);margin:10px 0 4px}
+p{margin:0 0 22px;color:#52665e}
+form,section{background:white;padding:24px;border:1px solid #dde4dc;border-radius:20px;margin-top:20px}
+label{display:block;position:relative;padding:26px 8px;border:2px dashed #b9cfc3;background:#f6faf6;border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
+label:focus-within{outline:3px solid #de9e44}
+input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+small{display:block;color:#63756e;margin-top:6px}
+button,a{display:inline-block;margin-top:18px;padding:11px 28px;background:#175c4c;color:white;border:none;border-radius:10px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.53;cursor:default}
+img{max-width:100%;max-height:500px;object-fit:contain}
+#preview{max-height:180px}
+#status{margin-top:14px}
+#bars{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0}
+#bars span{background:#eef5ef;padding:5px 12px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+h2{font-size:21px;margin:0 0 10px}
+#openScore{display:inline-block;padding:6px 12px;background:none;border:0;color:#175c4c;text-decoration:underline}
+#scorePanel{background:white;margin:16px auto;padding:16px 8px;border:1px solid #dde4dc;border-radius:16px}
+#sheet{min-width:560px;text-align:left}
+#sheet svg{display:block}
+#scoreScroll{overflow:auto;max-height:75vh}
+main:has(#scorePanel:not([hidden])){width:min(1080px,96%)}
+form,section{max-width:680px;margin-inline:auto}
+</style>
+<main>
+<header>♫　ScoreSense</header>
+<h1>樂譜唱名辨識</h1>
+<p>上傳一張樂譜照片，查看唱名並下載標註好的樂譜。</p>
+<form>
+<label><input type="file" accept="image/jpeg,image/png" required aria-label="選擇樂譜照片">
+<img id="preview" hidden alt="上傳照片預覽">
+<strong id="name">點選這裡選擇照片</strong>
+<small>JPG 或 PNG，最大 15 MB</small></label>
+<button disabled>開始辨識</button>
+</form>
+<label id="openScore">開啟已有樂譜（.musicxml / .xml）
+<input id="xmlFile" type="file" accept=".musicxml,.xml" aria-label="開啟已有樂譜"></label>
+<div id="status" role="status"></div>
+<div id="scorePanel" hidden>
+<h2>電子樂譜</h2>
+<div id="scoreMessage" role="status"></div>
+<div id="scoreScroll"><div id="sheet"></div></div>
+</div>
+<section hidden>
+<h2>唱名結果</h2>
+<small>依小節分組，休表示休止符</small>
+<div id="bars"></div>
+<img id="gray" alt="送入辨識的灰階樂譜"><br>
+<a download="result.musicxml">下載標註樂譜 (.musicxml)</a>
+</section>
+</main>
+<script src="/osmd.js"></script>
+<script>
+const $ = selector => document.querySelector(selector)
+const file = $('input'), button = $('button'), statusBox = $('#status')
+let previewURL
+let version = 0
+function clearSheet() {
+  version++
+  $('#scorePanel').hidden = true
+  $('#sheet').replaceChildren()
+}
+
+// 把加過唱名的 MusicXML 畫成可縮放的 SVG 五線譜。
+async function showSheet(xml) {
+  clearSheet()
+  const current = version
+  const panel = $('#scorePanel')
+  panel.hidden = false
+  $('#scoreMessage').textContent = '正在排版…'
+  const holder = document.createElement('div')
+  $('#sheet').append(holder)
+  try {
+    const score = new opensheetmusicdisplay.OpenSheetMusicDisplay(holder, {
+      backend: 'svg', autoResize: false, drawTitle: false,
+      drawLyrics: true, drawPartNames: false
+    })
+    await score.load(xml)
+    if (current !== version) return
+    score.render()
+    if (!holder.querySelector('svg')) throw Error()
+    $('#scoreMessage').textContent = ''
+    $('#scoreScroll').scrollTo(0,0)
+  } catch (error) {
+    if (current !== version) return
+    holder.remove()
+    $('#scoreMessage').textContent = '無法排版，請確認檔案是未壓縮的 MusicXML。'
+  }
+  panel.scrollIntoView({behavior:'smooth'})
+}
+
+$('#xmlFile').onchange = async event => {
+  const input = event.target
+  const doc = input.files[0]
+  if (!doc) return
+  input.value = ''
+  if (doc.size > 10*1024*1024) {
+    statusBox.textContent = '樂譜檔案上限為 10 MB。'
+    return
+  }
+  $('section').hidden = true
+  statusBox.textContent = doc.name
+  const current = ++version
+  const xml = await doc.text()
+  if (current === version) showSheet(xml)
+}
+file.onchange = () => {
+  clearSheet()
+  const photo = file.files[0]
+  $('section').hidden = true
+  if (previewURL) URL.revokeObjectURL(previewURL)
+  $('#preview').hidden = true
+  $('#name').textContent = photo ? photo.name : '點選這裡選擇照片'
+  button.disabled = !photo || photo.size > 15*1024*1024
+  statusBox.textContent = photo && button.disabled ? '請選擇 15 MB 以內的圖片。' : ''
+  if (button.disabled) return
+  previewURL = URL.createObjectURL(photo)
+  $('#preview').src = previewURL
+  $('#preview').hidden = false
+}
+$('form').onsubmit = async event => {
+  event.preventDefault()
+  const photo = file.files[0]
+  clearSheet()
+  button.disabled = file.disabled = $("#xmlFile").disabled = true
+  $('section').hidden = true
+  statusBox.textContent = '正在辨識，可能需要幾分鐘，請保持頁面開啟。'
+  try {
+    const response = await fetch('/recognize', {
+      method:'POST', headers:{'X-ScoreSense':'1'}, body:photo
+    })
+    const data = await response.json()
+    if (!response.ok) throw Error(data.error)
+    $('#gray').src = 'data:image/png;base64,' + data.gray
+    $('a').href = 'data:application/octet-stream;base64,' + data.xml
+    $('#bars').replaceChildren()
+    for (const notes of data.bars) {
+      const item = document.createElement('span')
+      item.textContent = notes.join('  ')
+      $('#bars').append(item)
+    }
+    statusBox.textContent = '辨識完成，已加入 ' + data.count + ' 個唱名標籤。'
+    $('section').hidden = false
+    const bytes = Uint8Array.from(atob(data.xml), c => c.charCodeAt(0))
+    await showSheet(new TextDecoder().decode(bytes))
+  } catch (error) {
+    statusBox.textContent = error.message
+  } finally {
+    button.disabled = file.disabled = $("#xmlFile").disabled = false
+  }
+}
+</script>
+</html>

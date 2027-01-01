@@ -15,7 +15,7 @@ from omr import run_omr
 from musicxml import annotate_musicxml
 
 Path("output").mkdir(exist_ok=True)
-photo = "samples/test11.png"
+photo = "materials/omr_demo.png"
 
 image = cv2.imread(photo)
 if image is None:
