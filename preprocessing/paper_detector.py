@@ -125,6 +125,7 @@ def approximate_paper_polygon(contour):
 
 # 【實作區】請依上方規格自行寫出函式，不要把 TODO 當成已完成。
 
+
 def detect_paper(image):
 
     gray, binary = create_paper_mask(image)

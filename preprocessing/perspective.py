@@ -28,6 +28,25 @@
 
 # 【實作區】請依上方規格自行寫出函式，不要把 TODO 當成已完成。
 
+import numpy as np
+import cv2
+
+def order_points(corners):
+    points = np.array(corners, dtype=np.float32)
+
+    y_indices = np.argsort(points[:,1])
+    by_y = points[y_indices]
+    top = by_y[:2]
+    bottom = by_y[2:]
+
+    top = top[np.argsort(top[:,0])]
+    bottom = bottom[np.argsort(bottom[:,0])]
+    tl, tr = top
+    bl, br = bottom
+    ordered = np.array([tl, tr, br, bl], dtype=np.float32)
+
+    return ordered
+
 
 # ====================================================================
 
@@ -51,6 +70,19 @@
 
 # 【實作區】請依上方規格自行寫出函式，不要把 TODO 當成已完成。
 
+def calculate_output_size(ordered_points):
+    # tl, tr, br, bl = np.asarray(order_points, dtype=np.float32)  錯誤
+    tl, tr, br, bl = np.asarray(ordered_points, dtype=np.float32) #正確
+
+    width_top = np.linalg.norm(tr - tl)
+    width_bottom = np.linalg.norm(br - bl)
+    height_left = np.linalg.norm(bl - tl)
+    height_right = np.linalg.norm(br - tr)
+
+    width = max(2, int(np.ceil(max(width_top, width_bottom)))+1)
+    height = max(2, int(np.ceil(max(height_left, height_right)))+1)
+
+    return width, height
 
 # ====================================================================
 
@@ -75,3 +107,22 @@
 
 # 【實作區】請依上方規格自行寫出函式，不要把 TODO 當成已完成。
 
+def correct_perspective(image, corners):
+    source_points = order_points(corners)
+
+    width, height = calculate_output_size(source_points)
+    destination_points = np.float32([
+        [0, 0],
+        [width -1, 0],
+        [width - 1, height - 1],
+        [0, height - 1]
+    ])
+
+    matrix = cv2.getPerspectiveTransform(source_points, destination_points)
+    scanned = cv2.warpPerspective(
+        image, matrix, (width, height),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=(255, 255, 255)
+    )
+    return scanned

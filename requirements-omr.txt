@@ -1,0 +1,13 @@
+# ScoreSense classroom | Python 3.11 | CPU only
+# 1. python -m pip install -r requirements-omr.txt
+# 2. python -m pip install --no-deps oemer==0.1.8
+# Model checkpoints are separate. Do not mix CPU and GPU runtimes.
+-r requirements.txt
+numpy==1.26.4
+onnxruntime==1.18.1
+matplotlib==3.7.5
+pillow==12.3.0
+scipy==1.10.1
+scikit-learn==1.2.0
+typing-extensions
+requests==2.34.2
