@@ -7,3 +7,27 @@
 # TODO 4：把 gray 存成 output/gray.png，檢查是否成功。
 # TODO 5：把灰階圖路徑傳給 run_omr，印出樂譜路徑。
 # TODO 6：使用 solfege 標註並存為 output/result.musicxml，印出標註數。
+
+from pathlib import Path
+import cv2
+from preprocessing.preprocess import preprocess_image
+from omr import run_omr
+from musicxml import annotate_musicxml
+
+Path("output").mkdir(exist_ok=True)
+photo = "samples/test11.png"
+
+image = cv2.imread(photo)
+if image is None:
+    raise SystemExit("讀不到照片，請檢查檔名")
+result = preprocess_image(image)
+if not result["ok"]:
+    raise SystemExit(result["message"])
+gray = result["gray"]
+
+if not cv2.imwrite("output/gray.png", gray):
+    raise SystemExit("灰階圖儲存失敗")
+score = run_omr("output/gray.png")
+print("辨識檔", score)
+count = annotate_musicxml(score, "output/result.musicxml", "solfege")
+print("新增標籤數", count)
